@@ -41,6 +41,7 @@ interface SidebarProps {
   currentUser: CurrentUser | null;
   recentCourses?: RecentCourse[];
   isTeamAdmin?: boolean;
+  notificationSlot?: React.ReactNode; // PROTOTYPE (ticket #6)
 }
 
 interface NavItem {
@@ -117,6 +118,7 @@ export function Sidebar({
   currentUser,
   recentCourses = [],
   isTeamAdmin = false,
+  notificationSlot,
 }: SidebarProps) {
   const currentUserRole = currentUser?.role ?? null;
   const [isDark, setIsDark] = useState(false);
@@ -143,6 +145,7 @@ export function Sidebar({
       </div>
 
       <nav className="flex-1 space-y-1 p-3">
+        {notificationSlot}
         {navItems
           .filter((item) => isVisible(item, currentUserRole))
           .map((item) => (
