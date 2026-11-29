@@ -35,6 +35,22 @@ A Student who has lost their Enrollment on a course but still has progress on it
 Seconds of video a Student has actually played in a course: the furthest point reached in each lesson, added up. Not lessons opened.
 _Avoid_: Viewed, Progress
 
+### Questions
+
+**Question**:
+A top-level comment a person posts on a lesson.
+_Avoid_: Comment (on its own), Thread, Post
+
+**Reply**:
+A comment posted under a Question, by anyone. Replies are one level deep.
+_Avoid_: Answer (for a Reply in general), Response
+
+### Notifications
+
+**Notification**:
+An in-app message telling someone about something that happened which they didn't do themselves. Each one is of a single Notification Kind, such as Refund Request Raised or Question Answered.
+_Avoid_: Alert, Message, Email (that's a separate channel)
+
 ### Purchases
 
 **Purchase**:
