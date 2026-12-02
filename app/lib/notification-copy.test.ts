@@ -36,3 +36,38 @@ describe("Refund Request Raised copy", () => {
     );
   });
 });
+
+describe("Course Rated copy", () => {
+  const rated = {
+    kind: "course-rated",
+    url: "/instructor/analytics?tab=course&course=7",
+    studentName: "Ada Lovelace",
+    courseTitle: "Intro to Loops",
+    previousStars: null,
+    stars: 4,
+  } as const;
+
+  it("names the Student, course and stars on a first rating", () => {
+    expect(describeNotification(rated)).toEqual({
+      segments: [
+        { text: "Ada Lovelace", bold: true },
+        { text: " rated ", bold: false },
+        { text: "Intro to Loops", bold: true },
+        { text: " 4★", bold: false },
+      ],
+      excerpt: null,
+    });
+  });
+
+  it("gives the old and new stars on a changed rating", () => {
+    expect(describeNotification({ ...rated, previousStars: 2 })).toEqual({
+      segments: [
+        { text: "Ada Lovelace", bold: true },
+        { text: " changed their rating of ", bold: false },
+        { text: "Intro to Loops", bold: true },
+        { text: " from 2★ to 4★", bold: false },
+      ],
+      excerpt: null,
+    });
+  });
+});

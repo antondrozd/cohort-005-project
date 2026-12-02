@@ -14,14 +14,24 @@ import { formatPrice } from "~/lib/utils";
  * doesn't change it. Discriminated on `kind`, which is also the Knock
  * workflow key. Every kind carries the `url` its feed row links to.
  */
-export type NotificationData = {
-  kind: "refund-request-raised";
-  url: string;
-  buyerName: string;
-  courseTitle: string;
-  amount: string;
-  isTeamLicence: boolean;
-};
+export type NotificationData =
+  | {
+      kind: "refund-request-raised";
+      url: string;
+      buyerName: string;
+      courseTitle: string;
+      amount: string;
+      isTeamLicence: boolean;
+    }
+  | {
+      kind: "course-rated";
+      url: string;
+      studentName: string;
+      courseTitle: string;
+      /** null on a first rating. */
+      previousStars: number | null;
+      stars: number;
+    };
 
 export type NotificationKind = NotificationData["kind"];
 
@@ -50,7 +60,10 @@ export function buildNotification(
   const others = recipients.filter((recipient) => recipient.id !== actorId);
   if (others.length === 0) return [];
 
-  return [{ kind: data.kind, recipients: others, actorId, data }];
+  // TypeScript can't see that `kind` and `data` are the same member here.
+  return [
+    { kind: data.kind, recipients: others, actorId, data } as Notification,
+  ];
 }
 
 // ─── Snapshots, one per Notification Kind ───
@@ -60,7 +73,7 @@ export function refundRequestRaised(snapshot: {
   courseTitle: string;
   amountPaid: number;
   isTeamLicence: boolean;
-}): NotificationData {
+}): Extract<NotificationData, { kind: "refund-request-raised" }> {
   return {
     kind: "refund-request-raised",
     url: "/admin/refunds?status=open",
@@ -68,5 +81,22 @@ export function refundRequestRaised(snapshot: {
     courseTitle: snapshot.courseTitle,
     amount: formatPrice(snapshot.amountPaid),
     isTeamLicence: snapshot.isTeamLicence,
+  };
+}
+
+export function courseRated(snapshot: {
+  studentName: string;
+  courseId: number;
+  courseTitle: string;
+  previousStars: number | null;
+  stars: number;
+}): Extract<NotificationData, { kind: "course-rated" }> {
+  return {
+    kind: "course-rated",
+    url: `/instructor/analytics?tab=course&course=${snapshot.courseId}`,
+    studentName: snapshot.studentName,
+    courseTitle: snapshot.courseTitle,
+    previousStars: snapshot.previousStars,
+    stars: snapshot.stars,
   };
 }
