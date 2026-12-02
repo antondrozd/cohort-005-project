@@ -11,7 +11,8 @@ import {
   studentEnrolled,
   type Notification,
 } from "~/lib/notifications";
-import { getSeatAvailability, type Db } from "~/lib/refunds.server";
+import type { Db } from "~/db";
+import { getSeatAvailability } from "~/lib/refunds.server";
 
 // ─── Enrolling a Student ───
 // The one place an Enrollment is created, whichever way it came: an Individual
@@ -25,6 +26,7 @@ import { getSeatAvailability, type Db } from "~/lib/refunds.server";
 type Enrollment = typeof enrollments.$inferSelect;
 type Seat = typeof coupons.$inferSelect;
 
+/** How the Enrollment came. `country` is the Student's; null when unknown. */
 export type EnrollVia =
   | {
       via: "individual-purchase";
@@ -35,8 +37,7 @@ export type EnrollVia =
   | {
       via: "seat";
       code: string;
-      /** The Student's country; "" when unknown. */
-      country: string;
+      country: string | null;
     };
 
 export type EnrollResult =
@@ -65,7 +66,7 @@ function checkSeat(
   db: Db,
   studentId: number,
   code: string,
-  country: string
+  country: string | null
 ): { ok: true; seat: Seat } | Failure {
   const seat = db.select().from(coupons).where(eq(coupons.code, code)).get();
   if (!seat) {
@@ -105,26 +106,81 @@ function checkSeat(
   return { ok: true, seat };
 }
 
+function courseExists(db: Db, courseId: number) {
+  return !!db
+    .select({ id: courses.id })
+    .from(courses)
+    .where(eq(courses.id, courseId))
+    .get();
+}
+
 export function enrollStudent(
   db: Db,
   studentId: number,
-  how: EnrollVia
+  source: EnrollVia
 ): EnrollResult {
   let courseId: number;
   let seat: Seat | null = null;
 
-  if (how.via === "seat") {
-    const check = checkSeat(db, studentId, how.code, how.country);
+  // Each path fails exactly as it did before Notifications: a Seat's course
+  // comes from the Seat, a Purchase's is checked as buying always checked it.
+  if (source.via === "seat") {
+    const check = checkSeat(db, studentId, source.code, source.country);
     if (!check.ok) return check;
     seat = check.seat;
     courseId = seat.courseId;
   } else {
-    courseId = how.courseId;
+    courseId = source.courseId;
     if (isEnrolled(db, studentId, courseId)) {
       return { ok: false, error: ALREADY_ENROLLED };
     }
+    if (!courseExists(db, courseId)) {
+      return { ok: false, error: "Course not found" };
+    }
   }
 
+  const enrollment = db.transaction((tx) => {
+    if (seat) {
+      tx.update(coupons)
+        .set({ redeemedByUserId: studentId, redeemedAt: new Date().toISOString() })
+        .where(eq(coupons.id, seat.id))
+        .run();
+    } else if (source.via === "individual-purchase") {
+      tx.insert(purchases)
+        .values({
+          userId: studentId,
+          courseId,
+          amountPaid: source.amountPaid,
+          country: source.country,
+        })
+        .run();
+    }
+
+    return tx
+      .insert(enrollments)
+      .values({ userId: studentId, courseId })
+      .returning()
+      .get();
+  });
+
+  return {
+    ok: true,
+    enrollment,
+    notifications: studentEnrolledNotifications(db, studentId, courseId),
+  };
+}
+
+/**
+ * Tells the course's Instructor. Only reads what the Notification needs, so a
+ * lookup that comes back empty sends nothing rather than failing the
+ * Enrollment. The amount paid stays out: the wording is the same however
+ * they came.
+ */
+function studentEnrolledNotifications(
+  db: Db,
+  studentId: number,
+  courseId: number
+): Notification[] {
   const course = db
     .select({
       id: courses.id,
@@ -136,51 +192,21 @@ export function enrollStudent(
     .innerJoin(users, eq(courses.instructorId, users.id))
     .where(eq(courses.id, courseId))
     .get();
-  const student = db.select().from(users).where(eq(users.id, studentId)).get();
+  const student = db
+    .select({ name: users.name })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .get();
 
-  if (!course) {
-    return { ok: false, error: "Course not found" };
-  }
-  if (!student) {
-    return { ok: false, error: "Student not found" };
-  }
+  if (!course || !student) return [];
 
-  const enrollment = db.transaction((tx) => {
-    if (seat) {
-      tx.update(coupons)
-        .set({ redeemedByUserId: studentId, redeemedAt: new Date().toISOString() })
-        .where(eq(coupons.id, seat.id))
-        .run();
-    } else if (how.via === "individual-purchase") {
-      tx.insert(purchases)
-        .values({
-          userId: studentId,
-          courseId: course.id,
-          amountPaid: how.amountPaid,
-          country: how.country,
-        })
-        .run();
-    }
-
-    return tx
-      .insert(enrollments)
-      .values({ userId: studentId, courseId: course.id })
-      .returning()
-      .get();
-  });
-
-  return {
-    ok: true,
-    enrollment,
-    // The amount paid stays out: the wording is the same however they came.
-    notifications: buildNotification(
-      studentEnrolled({
-        studentName: student.name,
-        courseId: course.id,
-        courseTitle: course.title,
-      }),
-      [{ id: course.instructorId, name: course.instructorName }],
-      studentId
-    ),
-  };
+  return buildNotification(
+    studentEnrolled({
+      studentName: student.name,
+      courseId: course.id,
+      courseTitle: course.title,
+    }),
+    [{ id: course.instructorId, name: course.instructorName }],
+    studentId
+  );
 }

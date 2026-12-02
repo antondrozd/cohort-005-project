@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Knock } from "@knocklabs/node";
-import type {
-  Notification,
-  NotificationData,
-  NotificationKind,
+import {
+  knockUserId,
+  type Notification,
+  type NotificationData,
+  type NotificationKind,
 } from "~/lib/notifications";
 
 // ─── Delivering Notifications ───
@@ -67,11 +68,6 @@ export function defaultTransport(): NotificationTransport {
   return secretKey
     ? knockTransport(secretKey)
     : outboxTransport(join(".outbox", "notifications"));
-}
-
-/** The Knock user id for a Cadence user. */
-function knockUserId(userId: number): string {
-  return String(userId);
 }
 
 function toTrigger(notification: Notification): Trigger {

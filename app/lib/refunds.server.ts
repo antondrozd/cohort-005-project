@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { alias } from "drizzle-orm/sqlite-core";
-import * as schema from "~/db/schema";
+import type { Db } from "~/db";
 import {
   coupons,
   courses,
@@ -40,7 +39,6 @@ import {
 // Every function takes the database first, so tests can hand in an in-memory
 // one. Uses positional parameters (project convention).
 
-export type Db = BetterSQLite3Database<typeof schema>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Queryable = Db | Tx;
 
@@ -715,17 +713,12 @@ export function approveRefundRequest(
       .where(eq(refunds.id, refundRequestId))
       .run();
 
-    return {
-      ok: true,
-      email: buildDecisionEmail(tx, purchase, RefundStatus.Approved, note),
-      notifications: buildDecisionNotifications(
-        tx,
-        purchase,
-        RefundStatus.Approved,
-        note,
-        platformAdminId
-      ),
-    };
+    return decided(
+      tx,
+      purchase,
+      { status: RefundStatus.Approved, note },
+      platformAdminId
+    );
   });
 }
 
@@ -765,38 +758,34 @@ export function declineRefundRequest(
       .where(eq(refunds.id, refundRequestId))
       .run();
 
-    return {
-      ok: true,
-      email: buildDecisionEmail(
-        tx,
-        found.purchase,
-        RefundStatus.Declined,
-        trimmedNote
-      ),
-      notifications: buildDecisionNotifications(
-        tx,
-        found.purchase,
-        RefundStatus.Declined,
-        trimmedNote,
-        platformAdminId
-      ),
-    };
+    return decided(
+      tx,
+      found.purchase,
+      { status: RefundStatus.Declined, note: trimmedNote },
+      platformAdminId
+    );
   });
 }
 
-/**
- * The Notification the buyer gets once their Refund Request is decided. A
- * Team Admin is the buyer of a Team Licence, so they get it the same way.
- */
-function buildDecisionNotifications(
+type Decision = {
+  status: RefundStatus.Approved | RefundStatus.Declined;
+  note: string | null;
+};
+
+/** What both the decision email and the decision Notification are built from. */
+type DecidedPurchase = {
+  purchase: Purchase;
+  buyer: { id: number; name: string; email: string } | undefined;
+  courseTitle: string | undefined;
+  isTeamLicence: boolean;
+};
+
+function loadDecidedPurchase(
   db: Queryable,
-  purchase: Purchase,
-  decision: RefundStatus.Approved | RefundStatus.Declined,
-  note: string | null,
-  platformAdminId: number
-): Notification[] {
+  purchase: Purchase
+): DecidedPurchase {
   const buyer = db
-    .select({ id: users.id, name: users.name })
+    .select({ id: users.id, name: users.name, email: users.email })
     .from(users)
     .where(eq(users.id, purchase.userId))
     .get();
@@ -806,44 +795,70 @@ function buildDecisionNotifications(
     .where(eq(courses.id, purchase.courseId))
     .get();
 
-  if (!buyer || !course) return [];
+  return {
+    purchase,
+    buyer,
+    courseTitle: course?.title,
+    isTeamLicence: kindOf(getSeats(db, purchase.id)) === "team_licence",
+  };
+}
 
-  const isTeamLicence = kindOf(getSeats(db, purchase.id)) === "team_licence";
-  const data =
-    decision === RefundStatus.Approved
+/** The email and the Notification the buyer gets once it is decided. */
+function decided(
+  db: Queryable,
+  purchase: Purchase,
+  decision: Decision,
+  platformAdminId: number
+): DecisionResult {
+  const decidedPurchase = loadDecidedPurchase(db, purchase);
+  return {
+    ok: true,
+    email: buildDecisionEmail(decidedPurchase, decision),
+    notifications: buildDecisionNotifications(
+      decidedPurchase,
+      decision,
+      platformAdminId
+    ),
+  };
+}
+
+/**
+ * The Notification the buyer gets once their Refund Request is decided. A
+ * Team Admin is the buyer of a Team Licence, so they get it the same way.
+ */
+function buildDecisionNotifications(
+  { purchase, buyer, courseTitle, isTeamLicence }: DecidedPurchase,
+  decision: Decision,
+  platformAdminId: number
+): Notification[] {
+  if (!buyer || courseTitle === undefined) return [];
+
+  const snapshot =
+    decision.status === RefundStatus.Approved
       ? refundRequestApproved({
-          courseTitle: course.title,
+          courseTitle,
           amountPaid: purchase.amountPaid,
           isTeamLicence,
         })
       : refundRequestDeclined({
-          courseTitle: course.title,
-          decisionNote: note,
+          courseTitle,
+          decisionNote: decision.note,
           isTeamLicence,
         });
 
-  return buildNotification(data, [buyer], platformAdminId);
+  return buildNotification(
+    snapshot,
+    [{ id: buyer.id, name: buyer.name }],
+    platformAdminId
+  );
 }
 
 /** The email the buyer gets once their Refund Request is decided. */
 function buildDecisionEmail(
-  db: Queryable,
-  purchase: Purchase,
-  decision: RefundStatus.Approved | RefundStatus.Declined,
-  note: string | null
+  { purchase, buyer, courseTitle: title }: DecidedPurchase,
+  { status: decision, note }: Decision
 ): Email {
-  const buyer = db
-    .select()
-    .from(users)
-    .where(eq(users.id, purchase.userId))
-    .get();
-  const course = db
-    .select()
-    .from(courses)
-    .where(eq(courses.id, purchase.courseId))
-    .get();
-
-  const courseTitle = course?.title ?? "your course";
+  const courseTitle = title ?? "your course";
   const noteLines = note ? ["", note] : [];
 
   const middle =

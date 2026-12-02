@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
-import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-import * as schema from "~/db/schema";
+import type { Db } from "~/db";
 import {
   UserRole,
   comments,
@@ -22,8 +21,6 @@ import {
 // Posting on a lesson: a Question (top-level) or a Reply under one. Takes the
 // database first so tests can hand in an in-memory one. Validation failures
 // throw an Error whose message the lesson page shows as it stands.
-
-export type Db = BetterSQLite3Database<typeof schema>;
 
 type Comment = typeof comments.$inferSelect;
 
@@ -108,6 +105,7 @@ export function postComment(
     .get();
 
   const author = db.select().from(users).where(eq(users.id, authorId)).get();
+  const authorName = author?.name ?? "Someone";
 
   if (parent) {
     const questionAuthor = db
@@ -121,7 +119,7 @@ export function postComment(
       comment,
       notifications: buildNotification(
         questionAnswered({
-          replierName: author?.name ?? "Someone",
+          replierName: authorName,
           replierRole: replierRole(author, lesson.instructorId),
           lessonTitle: lesson.lessonTitle,
           courseSlug: lesson.courseSlug,
@@ -139,7 +137,7 @@ export function postComment(
     comment,
     notifications: buildNotification(
       questionAsked({
-        askerName: author?.name ?? "Someone",
+        askerName: authorName,
         lessonTitle: lesson.lessonTitle,
         courseTitle: lesson.courseTitle,
         courseSlug: lesson.courseSlug,

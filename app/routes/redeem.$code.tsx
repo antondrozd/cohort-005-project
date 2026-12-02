@@ -130,7 +130,7 @@ export async function action({ params, request }: Route.ActionArgs) {
   const result = enrollStudent(db, currentUserId, {
     via: "seat",
     code,
-    country: userCountry ?? "",
+    country: userCountry,
   });
 
   if (!result.ok) {

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { formatPrice } from "~/lib/utils";
 
 // ─── Notifications ───
@@ -9,73 +10,95 @@ import { formatPrice } from "~/lib/utils";
 // This module is pure and has no server imports, because the browser reads the
 // same `NotificationData` union from each Knock feed item's `data`.
 
+/** "instructor" only for the Question's own course Instructor. */
+const replierRoleSchema = z.enum(["instructor", "platform_admin"]).nullable();
+
 /**
  * What a Notification says, snapshotted when it is sent so a later rename
  * doesn't change it. Discriminated on `kind`, which is also the Knock
  * workflow key. Every kind carries the `url` its feed row links to.
+ *
+ * `NotificationData` is inferred from this schema, so the shape the server
+ * sends and the shape the browser parses back out of a feed item can't drift.
  */
-export type NotificationData =
-  | {
-      kind: "refund-request-raised";
-      url: string;
-      buyerName: string;
-      courseTitle: string;
-      amount: string;
-      isTeamLicence: boolean;
-    }
-  | {
-      kind: "course-rated";
-      url: string;
-      studentName: string;
-      courseTitle: string;
-      /** null on a first rating. */
-      previousStars: number | null;
-      stars: number;
-    }
-  | {
-      kind: "question-asked";
-      url: string;
-      askerName: string;
-      lessonTitle: string;
-      courseTitle: string;
-      excerpt: string;
-    }
-  | {
-      kind: "question-answered";
-      url: string;
-      replierName: string;
-      replierRole: ReplierRole;
-      lessonTitle: string;
-      excerpt: string;
-    }
-  | {
-      kind: "refund-request-approved";
-      url: string;
-      courseTitle: string;
-      amount: string;
-      isTeamLicence: boolean;
-    }
-  | {
-      kind: "refund-request-declined";
-      url: string;
-      courseTitle: string;
-      /** The Platform Admin's note to the buyer, shown as the excerpt. */
-      decisionNote: string | null;
-      isTeamLicence: boolean;
-    }
-  | {
-      kind: "student-enrolled";
-      url: string;
-      studentName: string;
-      courseTitle: string;
-    };
+const notificationDataSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("refund-request-raised"),
+    url: z.string(),
+    buyerName: z.string(),
+    courseTitle: z.string(),
+    amount: z.string(),
+    isTeamLicence: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal("course-rated"),
+    url: z.string(),
+    studentName: z.string(),
+    courseTitle: z.string(),
+    /** null on a first rating. */
+    previousStars: z.number().nullable(),
+    stars: z.number(),
+  }),
+  z.object({
+    kind: z.literal("question-asked"),
+    url: z.string(),
+    askerName: z.string(),
+    lessonTitle: z.string(),
+    courseTitle: z.string(),
+    excerpt: z.string(),
+  }),
+  z.object({
+    kind: z.literal("question-answered"),
+    url: z.string(),
+    replierName: z.string(),
+    replierRole: replierRoleSchema,
+    lessonTitle: z.string(),
+    excerpt: z.string(),
+  }),
+  z.object({
+    kind: z.literal("refund-request-approved"),
+    url: z.string(),
+    courseTitle: z.string(),
+    amount: z.string(),
+    isTeamLicence: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal("refund-request-declined"),
+    url: z.string(),
+    courseTitle: z.string(),
+    /** The Platform Admin's note to the buyer, shown as the excerpt. */
+    decisionNote: z.string().nullable(),
+    isTeamLicence: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal("student-enrolled"),
+    url: z.string(),
+    studentName: z.string(),
+    courseTitle: z.string(),
+  }),
+]);
 
-/** "instructor" only for the Question's own course Instructor. */
-export type ReplierRole = "instructor" | "platform_admin" | null;
+export type NotificationData = z.infer<typeof notificationDataSchema>;
+
+export type ReplierRole = z.infer<typeof replierRoleSchema>;
 
 export type NotificationKind = NotificationData["kind"];
 
+/**
+ * A Knock feed item's `data`, or null when this build doesn't know its shape
+ * (an older or test payload).
+ */
+export function parseNotificationData(raw: unknown): NotificationData | null {
+  const result = notificationDataSchema.safeParse(raw);
+  return result.success ? result.data : null;
+}
+
 export type Recipient = { id: number; name: string };
+
+/** The Knock user id for a Cadence user, on the server and in the browser. */
+export function knockUserId(userId: number): string {
+  return String(userId);
+}
 
 export type Notification = {
   [K in NotificationKind]: {

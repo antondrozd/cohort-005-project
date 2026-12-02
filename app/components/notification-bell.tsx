@@ -9,12 +9,12 @@ import {
   useNotificationStore,
 } from "@knocklabs/react-core";
 import type { FeedItem } from "@knocklabs/client";
-import type { NotificationData } from "~/lib/notifications";
+import { knockUserId, parseNotificationData } from "~/lib/notifications";
 import {
   describeNotification,
   type NotificationMessage,
 } from "~/lib/notification-copy";
-import { refreshKnockToken } from "~/lib/knock-token";
+import { refreshKnockToken, type KnockFeedConfig } from "~/lib/knock-token";
 import { cn, formatRelativeTime } from "~/lib/utils";
 
 // ─── Notification bell ───
@@ -23,12 +23,6 @@ import { cn, formatRelativeTime } from "~/lib/utils";
 // describeNotification; Knock's `blocks` are ignored. Not covered by automated
 // tests in v1: checked by hand in the running app. See docs/adr/0013.
 
-export type KnockConfig = {
-  publicKey: string;
-  feedChannelId: string;
-  userToken: string;
-};
-
 const PAGE_SIZE = 20;
 const ARRIVAL_ANIMATION_MS = 1000;
 
@@ -36,14 +30,14 @@ export function NotificationBell({
   knock,
   userId,
 }: {
-  knock: KnockConfig;
+  knock: KnockFeedConfig;
   userId: number;
 }) {
   // The Knock client opens a websocket, so the feed only mounts in the browser.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const revalidator = useRevalidator();
-  const knockUserId = String(userId);
+  const knockUser = knockUserId(userId);
 
   // The layout loader mints a new token on every navigation. Passing each one
   // to KnockProvider would re-authenticate and refetch the feed on every page,
@@ -62,19 +56,19 @@ export function NotificationBell({
   // mismatch, revalidate the layout instead, which removes the bell or
   // remounts it (keyed on the user id in the layout) as the right user.
   const onUserTokenExpiring = useCallback(async () => {
-    const token = await refreshKnockToken(knockUserId);
+    const token = await refreshKnockToken(knockUser);
     if (token) return token;
     awaitingLoaderToken.current = true;
     void revalidator.revalidate();
-  }, [knockUserId, revalidator]);
+  }, [knockUser, revalidator]);
 
   if (!mounted) return <BellButton unseen={0} animating={false} disabled />;
 
   return (
     <KnockProvider
-      key={knockUserId}
+      key={knockUser}
       apiKey={knock.publicKey}
-      user={{ id: knockUserId }}
+      user={{ id: knockUser }}
       userToken={userToken}
       onUserTokenExpiring={onUserTokenExpiring}
     >
@@ -140,7 +134,8 @@ function Feed() {
   function onSelect(item: FeedItem) {
     if (!item.read_at) void feedClient.markAsRead(item);
     setOpen(false);
-    const url = (item.data as NotificationData | null)?.url;
+    // An item this build can't read has no trusted url, so it goes nowhere.
+    const url = parseNotificationData(item.data)?.url;
     if (url) navigate(url);
   }
 
@@ -229,7 +224,7 @@ function BellButton({
 }
 
 function Row({ item, onSelect }: { item: FeedItem; onSelect: () => void }) {
-  const message = describe(item);
+  const message = rowMessage(item);
   const read = !!item.read_at;
   return (
     <button
@@ -281,14 +276,9 @@ function Row({ item, onSelect }: { item: FeedItem; onSelect: () => void }) {
  * The row's copy. A feed item whose data this build doesn't know (an older
  * or test payload) gets a plain fallback instead of breaking the feed.
  */
-function describe(item: FeedItem): NotificationMessage {
-  const data = item.data as NotificationData | null;
-  try {
-    const message = data ? describeNotification(data) : undefined;
-    if (message) return message;
-  } catch {
-    // fall through
-  }
+function rowMessage(item: FeedItem): NotificationMessage {
+  const data = parseNotificationData(item.data);
+  if (data) return describeNotification(data);
   return { segments: [{ text: "New notification", bold: false }], excerpt: null };
 }
 

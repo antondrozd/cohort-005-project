@@ -1,6 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-import * as schema from "~/db/schema";
+import type { Db } from "~/db";
 import { courseRatings, courses, users } from "~/db/schema";
 import { MAX_RATING, MIN_RATING } from "~/lib/ratings";
 import {
@@ -13,8 +12,6 @@ import {
 // A Student rating a course, and the Course Rated Notification it sends the
 // course's Instructor. Takes the database first so tests can hand in an
 // in-memory one.
-
-type Db = BetterSQLite3Database<typeof schema>;
 
 export type CourseRating = typeof courseRatings.$inferSelect;
 

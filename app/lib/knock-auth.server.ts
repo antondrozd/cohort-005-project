@@ -1,4 +1,6 @@
 import { signUserToken } from "@knocklabs/node";
+import type { KnockFeedConfig, KnockUserToken } from "~/lib/knock-token";
+import { knockUserId } from "~/lib/notifications";
 
 // ─── Browser auth for the Knock feed ───
 // Enhanced security is on in Knock, so the browser needs a signed user token
@@ -11,21 +13,7 @@ import { signUserToken } from "@knocklabs/node";
 
 type Env = Record<string, string | undefined>;
 
-export type KnockFeedConfig = {
-  publicKey: string;
-  feedChannelId: string;
-  userToken: string;
-};
-
-/** What /api/knock-token returns: the Knock user id the token is for. */
-export type KnockUserToken = { userId: string; token: string };
-
 const TOKEN_LIFETIME_SECONDS = 60 * 60;
-
-/** The Knock user id for a Cadence user. Matches notify.server.ts. */
-function knockUserId(userId: number): string {
-  return String(userId);
-}
 
 /** Signs a token, or logs and returns null when the signing key is bad. */
 async function sign(userId: number, signingKey: string): Promise<string | null> {

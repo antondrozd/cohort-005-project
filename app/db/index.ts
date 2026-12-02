@@ -1,6 +1,12 @@
 import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
+import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
+
+/**
+ * The database a service function takes as its first parameter: the app's
+ * `db` below, or an in-memory one in tests.
+ */
+export type Db = BetterSQLite3Database<typeof schema>;
 
 // The connection is opened lazily, on first use. Opening it at module scope
 // made this module side-effectful, which meant Rollup could not drop it from
