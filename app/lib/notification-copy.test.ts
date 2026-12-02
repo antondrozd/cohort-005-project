@@ -36,3 +36,27 @@ describe("Refund Request Raised copy", () => {
     );
   });
 });
+
+describe("Question Asked copy", () => {
+  it("names the asker, lesson and course in bold, with the Question as the excerpt", () => {
+    expect(
+      describeNotification({
+        kind: "question-asked",
+        url: "/courses/intro-to-loops/lessons/4#question-12",
+        askerName: "Ada Lovelace",
+        lessonTitle: "While Loops",
+        courseTitle: "Intro to Loops",
+        excerpt: "Why does my loop never end?",
+      })
+    ).toEqual({
+      segments: [
+        { text: "Ada Lovelace", bold: true },
+        { text: " asked a question on ", bold: false },
+        { text: "While Loops", bold: true },
+        { text: " in ", bold: false },
+        { text: "Intro to Loops", bold: true },
+      ],
+      excerpt: "Why does my loop never end?",
+    });
+  });
+});

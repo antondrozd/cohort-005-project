@@ -31,5 +31,16 @@ export function describeNotification(
         ],
         excerpt: null,
       };
+    case "question-asked":
+      return {
+        segments: [
+          bold(data.askerName),
+          plain(" asked a question on "),
+          bold(data.lessonTitle),
+          plain(" in "),
+          bold(data.courseTitle),
+        ],
+        excerpt: data.excerpt,
+      };
   }
 }

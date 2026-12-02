@@ -100,7 +100,11 @@ function CommentForm({
       />
 
       <div className="flex items-center gap-3">
-        <Button type="submit" size="sm" disabled={submitting || empty || tooLong}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={submitting || empty || tooLong}
+        >
           {submitting ? "Posting..." : submitLabel}
         </Button>
 
@@ -206,7 +210,8 @@ function CommentItem({
   const [editing, setEditing] = useState(false);
   const [replying, setReplying] = useState(false);
 
-  const isAuthor = currentUserId !== null && comment.author.id === currentUserId;
+  const isAuthor =
+    currentUserId !== null && comment.author.id === currentUserId;
 
   if (comment.deleted) {
     return (
@@ -371,14 +376,20 @@ export function CommentThread({
         ) : (
           <div className="divide-y">
             {comments.map((comment) => (
-              <CommentItem
+              // The anchor a Notification's url lands on (questionUrl()).
+              <div
                 key={comment.id}
-                comment={comment}
-                currentUserId={currentUserId}
-                canModerate={canModerate}
-                canPost={canPost}
-                isReply={false}
-              />
+                id={`question-${comment.id}`}
+                className="scroll-mt-4"
+              >
+                <CommentItem
+                  comment={comment}
+                  currentUserId={currentUserId}
+                  canModerate={canModerate}
+                  canPost={canPost}
+                  isReply={false}
+                />
+              </div>
             ))}
           </div>
         )}

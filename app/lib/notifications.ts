@@ -14,16 +14,31 @@ import { formatPrice } from "~/lib/utils";
  * doesn't change it. Discriminated on `kind`, which is also the Knock
  * workflow key. Every kind carries the `url` its feed row links to.
  */
-export type NotificationData = {
-  kind: "refund-request-raised";
-  url: string;
-  buyerName: string;
-  courseTitle: string;
-  amount: string;
-  isTeamLicence: boolean;
-};
+export type NotificationData =
+  | {
+      kind: "refund-request-raised";
+      url: string;
+      buyerName: string;
+      courseTitle: string;
+      amount: string;
+      isTeamLicence: boolean;
+    }
+  | {
+      kind: "question-asked";
+      url: string;
+      askerName: string;
+      lessonTitle: string;
+      courseTitle: string;
+      excerpt: string;
+    };
 
 export type NotificationKind = NotificationData["kind"];
+
+/** The snapshot of one Notification Kind. */
+export type NotificationDataOf<K extends NotificationKind> = Extract<
+  NotificationData,
+  { kind: K }
+>;
 
 export type Recipient = { id: number; name: string };
 
@@ -33,7 +48,7 @@ export type Notification = {
     recipients: Recipient[];
     /** Who caused it. Never one of the recipients. */
     actorId: number | null;
-    data: Extract<NotificationData, { kind: K }>;
+    data: NotificationDataOf<K>;
   };
 }[NotificationKind];
 
@@ -50,7 +65,10 @@ export function buildNotification(
   const others = recipients.filter((recipient) => recipient.id !== actorId);
   if (others.length === 0) return [];
 
-  return [{ kind: data.kind, recipients: others, actorId, data }];
+  // `kind` always matches `data.kind`, which TS can't follow through a union.
+  return [
+    { kind: data.kind, recipients: others, actorId, data } as Notification,
+  ];
 }
 
 // ─── Snapshots, one per Notification Kind ───
@@ -60,7 +78,7 @@ export function refundRequestRaised(snapshot: {
   courseTitle: string;
   amountPaid: number;
   isTeamLicence: boolean;
-}): NotificationData {
+}): NotificationDataOf<"refund-request-raised"> {
   return {
     kind: "refund-request-raised",
     url: "/admin/refunds?status=open",
@@ -68,5 +86,39 @@ export function refundRequestRaised(snapshot: {
     courseTitle: snapshot.courseTitle,
     amount: formatPrice(snapshot.amountPaid),
     isTeamLicence: snapshot.isTeamLicence,
+  };
+}
+
+// ─── Questions ───
+
+/** Where a Question sits on its lesson page; the card carries this anchor. */
+export function questionUrl(
+  courseSlug: string,
+  lessonId: number,
+  questionId: number
+): string {
+  return `/courses/${courseSlug}/lessons/${lessonId}#question-${questionId}`;
+}
+
+export function questionAsked(snapshot: {
+  askerName: string;
+  lessonTitle: string;
+  courseTitle: string;
+  courseSlug: string;
+  lessonId: number;
+  questionId: number;
+  questionBody: string;
+}): NotificationDataOf<"question-asked"> {
+  return {
+    kind: "question-asked",
+    url: questionUrl(
+      snapshot.courseSlug,
+      snapshot.lessonId,
+      snapshot.questionId
+    ),
+    askerName: snapshot.askerName,
+    lessonTitle: snapshot.lessonTitle,
+    courseTitle: snapshot.courseTitle,
+    excerpt: snapshot.questionBody,
   };
 }
