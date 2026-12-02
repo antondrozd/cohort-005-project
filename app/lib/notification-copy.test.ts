@@ -141,3 +141,73 @@ describe("Question Answered copy", () => {
     });
   });
 });
+
+describe("Refund Request Approved copy", () => {
+  it("says the amount is on its way back, with course and amount in bold", () => {
+    expect(
+      describeNotification({
+        kind: "refund-request-approved",
+        url: "/settings",
+        courseTitle: "Intro to Loops",
+        amount: "$79.00",
+        isTeamLicence: false,
+      })
+    ).toEqual({
+      segments: [
+        { text: "Your refund request for ", bold: false },
+        { text: "Intro to Loops", bold: true },
+        { text: " was approved: ", bold: false },
+        { text: "$79.00", bold: true },
+        { text: " is on its way back to you.", bold: false },
+      ],
+      excerpt: null,
+    });
+  });
+});
+
+describe("Refund Request Declined copy", () => {
+  const declined = {
+    kind: "refund-request-declined",
+    url: "/team",
+    courseTitle: "Intro to Loops",
+    decisionNote: "Two Seats have been claimed.",
+    isTeamLicence: true,
+  } as const;
+
+  it("says it was declined, with the decision note as the excerpt", () => {
+    expect(describeNotification(declined)).toEqual({
+      segments: [
+        { text: "Your refund request for ", bold: false },
+        { text: "Intro to Loops", bold: true },
+        { text: " was declined.", bold: false },
+      ],
+      excerpt: "Two Seats have been claimed.",
+    });
+  });
+
+  it("has no excerpt without a decision note", () => {
+    expect(
+      describeNotification({ ...declined, decisionNote: null }).excerpt
+    ).toBeNull();
+  });
+});
+
+describe("Student Enrolled copy", () => {
+  it("names the Student and course in bold", () => {
+    expect(
+      describeNotification({
+        kind: "student-enrolled",
+        url: "/instructor/7/students",
+        studentName: "Ada Lovelace",
+        courseTitle: "Intro to Loops",
+      })
+    ).toEqual({
+      segments: [
+        { text: "Ada Lovelace", bold: true },
+        { text: " enrolled in ", bold: false },
+        { text: "Intro to Loops", bold: true },
+      ],
+      excerpt: null,
+    });
+  });
+});

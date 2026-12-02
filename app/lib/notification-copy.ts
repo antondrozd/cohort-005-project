@@ -71,6 +71,38 @@ export function describeNotification(
         ],
         excerpt: data.excerpt,
       };
+
+    case "refund-request-approved":
+      return {
+        segments: [
+          plain("Your refund request for "),
+          bold(data.courseTitle),
+          plain(" was approved: "),
+          bold(data.amount),
+          plain(" is on its way back to you."),
+        ],
+        excerpt: null,
+      };
+
+    case "refund-request-declined":
+      return {
+        segments: [
+          plain("Your refund request for "),
+          bold(data.courseTitle),
+          plain(" was declined."),
+        ],
+        excerpt: data.decisionNote,
+      };
+
+    case "student-enrolled":
+      return {
+        segments: [
+          bold(data.studentName),
+          plain(" enrolled in "),
+          bold(data.courseTitle),
+        ],
+        excerpt: null,
+      };
   }
 }
 

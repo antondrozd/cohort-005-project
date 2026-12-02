@@ -47,6 +47,27 @@ export type NotificationData =
       replierRole: ReplierRole;
       lessonTitle: string;
       excerpt: string;
+    }
+  | {
+      kind: "refund-request-approved";
+      url: string;
+      courseTitle: string;
+      amount: string;
+      isTeamLicence: boolean;
+    }
+  | {
+      kind: "refund-request-declined";
+      url: string;
+      courseTitle: string;
+      /** The Platform Admin's note to the buyer, shown as the excerpt. */
+      decisionNote: string | null;
+      isTeamLicence: boolean;
+    }
+  | {
+      kind: "student-enrolled";
+      url: string;
+      studentName: string;
+      courseTitle: string;
     };
 
 /** "instructor" only for the Question's own course Instructor. */
@@ -174,5 +195,57 @@ export function questionAnswered(snapshot: {
     replierRole: snapshot.replierRole,
     lessonTitle: snapshot.lessonTitle,
     excerpt: snapshot.replyBody,
+  };
+}
+
+// ─── Refunds ───
+
+/** Where the buyer sees a decided Refund Request on that kind of Purchase. */
+function buyerRefundsUrl(isTeamLicence: boolean): string {
+  return isTeamLicence ? "/team" : "/settings";
+}
+
+// The deciding Platform Admin is never named in either decision.
+export function refundRequestApproved(snapshot: {
+  courseTitle: string;
+  amountPaid: number;
+  isTeamLicence: boolean;
+}): Extract<NotificationData, { kind: "refund-request-approved" }> {
+  return {
+    kind: "refund-request-approved",
+    url: buyerRefundsUrl(snapshot.isTeamLicence),
+    courseTitle: snapshot.courseTitle,
+    amount: formatPrice(snapshot.amountPaid),
+    isTeamLicence: snapshot.isTeamLicence,
+  };
+}
+
+export function refundRequestDeclined(snapshot: {
+  courseTitle: string;
+  decisionNote: string | null;
+  isTeamLicence: boolean;
+}): Extract<NotificationData, { kind: "refund-request-declined" }> {
+  return {
+    kind: "refund-request-declined",
+    url: buyerRefundsUrl(snapshot.isTeamLicence),
+    courseTitle: snapshot.courseTitle,
+    decisionNote: snapshot.decisionNote,
+    isTeamLicence: snapshot.isTeamLicence,
+  };
+}
+
+// ─── Enrollments ───
+
+/** The same whichever way the Enrollment came. The amount paid is left out. */
+export function studentEnrolled(snapshot: {
+  studentName: string;
+  courseId: number;
+  courseTitle: string;
+}): Extract<NotificationData, { kind: "student-enrolled" }> {
+  return {
+    kind: "student-enrolled",
+    url: `/instructor/${snapshot.courseId}/students`,
+    studentName: snapshot.studentName,
+    courseTitle: snapshot.courseTitle,
   };
 }
