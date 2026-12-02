@@ -83,5 +83,15 @@ export function describeNotification(
         ],
         excerpt: data.decisionNote,
       };
+
+    case "student-enrolled":
+      return {
+        segments: [
+          bold(data.studentName),
+          plain(" enrolled in "),
+          bold(data.courseTitle),
+        ],
+        excerpt: null,
+      };
   }
 }

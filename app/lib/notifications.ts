@@ -54,6 +54,12 @@ export type NotificationData =
       /** The Platform Admin's note to the buyer, shown as the excerpt. */
       decisionNote: string | null;
       isTeamLicence: boolean;
+    }
+  | {
+      kind: "student-enrolled";
+      url: string;
+      studentName: string;
+      courseTitle: string;
     };
 
 export type NotificationKind = NotificationData["kind"];
@@ -191,5 +197,21 @@ export function refundRequestDeclined(snapshot: {
     courseTitle: snapshot.courseTitle,
     decisionNote: snapshot.decisionNote,
     isTeamLicence: snapshot.isTeamLicence,
+  };
+}
+
+// ─── Enrollments ───
+
+/** The same whichever way the Enrollment came. The amount paid is left out. */
+export function studentEnrolled(snapshot: {
+  studentName: string;
+  courseId: number;
+  courseTitle: string;
+}): Extract<NotificationData, { kind: "student-enrolled" }> {
+  return {
+    kind: "student-enrolled",
+    url: `/instructor/${snapshot.courseId}/students`,
+    studentName: snapshot.studentName,
+    courseTitle: snapshot.courseTitle,
   };
 }

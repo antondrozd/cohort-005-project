@@ -145,3 +145,23 @@ describe("Refund Request Declined copy", () => {
     ).toBeNull();
   });
 });
+
+describe("Student Enrolled copy", () => {
+  it("names the Student and course in bold", () => {
+    expect(
+      describeNotification({
+        kind: "student-enrolled",
+        url: "/instructor/7/students",
+        studentName: "Ada Lovelace",
+        courseTitle: "Intro to Loops",
+      })
+    ).toEqual({
+      segments: [
+        { text: "Ada Lovelace", bold: true },
+        { text: " enrolled in ", bold: false },
+        { text: "Intro to Loops", bold: true },
+      ],
+      excerpt: null,
+    });
+  });
+});
