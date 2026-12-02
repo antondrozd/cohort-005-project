@@ -39,6 +39,21 @@ export type NotificationData =
       lessonTitle: string;
       courseTitle: string;
       excerpt: string;
+    }
+  | {
+      kind: "refund-request-approved";
+      url: string;
+      courseTitle: string;
+      amount: string;
+      isTeamLicence: boolean;
+    }
+  | {
+      kind: "refund-request-declined";
+      url: string;
+      courseTitle: string;
+      /** The Platform Admin's note to the buyer, shown as the excerpt. */
+      decisionNote: string | null;
+      isTeamLicence: boolean;
     };
 
 export type NotificationKind = NotificationData["kind"];
@@ -140,5 +155,41 @@ export function questionAsked(snapshot: {
     lessonTitle: snapshot.lessonTitle,
     courseTitle: snapshot.courseTitle,
     excerpt: snapshot.questionBody,
+  };
+}
+
+// ─── Refunds ───
+
+/** Where the buyer sees a decided Refund Request on that kind of Purchase. */
+function buyerRefundsUrl(isTeamLicence: boolean): string {
+  return isTeamLicence ? "/team" : "/settings";
+}
+
+// The deciding Platform Admin is never named in either decision.
+export function refundRequestApproved(snapshot: {
+  courseTitle: string;
+  amountPaid: number;
+  isTeamLicence: boolean;
+}): Extract<NotificationData, { kind: "refund-request-approved" }> {
+  return {
+    kind: "refund-request-approved",
+    url: buyerRefundsUrl(snapshot.isTeamLicence),
+    courseTitle: snapshot.courseTitle,
+    amount: formatPrice(snapshot.amountPaid),
+    isTeamLicence: snapshot.isTeamLicence,
+  };
+}
+
+export function refundRequestDeclined(snapshot: {
+  courseTitle: string;
+  decisionNote: string | null;
+  isTeamLicence: boolean;
+}): Extract<NotificationData, { kind: "refund-request-declined" }> {
+  return {
+    kind: "refund-request-declined",
+    url: buyerRefundsUrl(snapshot.isTeamLicence),
+    courseTitle: snapshot.courseTitle,
+    decisionNote: snapshot.decisionNote,
+    isTeamLicence: snapshot.isTeamLicence,
   };
 }
