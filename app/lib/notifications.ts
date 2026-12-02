@@ -24,6 +24,15 @@ export type NotificationData =
       isTeamLicence: boolean;
     }
   | {
+      kind: "course-rated";
+      url: string;
+      studentName: string;
+      courseTitle: string;
+      /** null on a first rating. */
+      previousStars: number | null;
+      stars: number;
+    }
+  | {
       kind: "question-asked";
       url: string;
       askerName: string;
@@ -34,12 +43,6 @@ export type NotificationData =
 
 export type NotificationKind = NotificationData["kind"];
 
-/** The snapshot of one Notification Kind. */
-export type NotificationDataOf<K extends NotificationKind> = Extract<
-  NotificationData,
-  { kind: K }
->;
-
 export type Recipient = { id: number; name: string };
 
 export type Notification = {
@@ -48,7 +51,7 @@ export type Notification = {
     recipients: Recipient[];
     /** Who caused it. Never one of the recipients. */
     actorId: number | null;
-    data: NotificationDataOf<K>;
+    data: Extract<NotificationData, { kind: K }>;
   };
 }[NotificationKind];
 
@@ -65,7 +68,7 @@ export function buildNotification(
   const others = recipients.filter((recipient) => recipient.id !== actorId);
   if (others.length === 0) return [];
 
-  // `kind` always matches `data.kind`, which TS can't follow through a union.
+  // TypeScript can't see that `kind` and `data` are the same member here.
   return [
     { kind: data.kind, recipients: others, actorId, data } as Notification,
   ];
@@ -78,7 +81,7 @@ export function refundRequestRaised(snapshot: {
   courseTitle: string;
   amountPaid: number;
   isTeamLicence: boolean;
-}): NotificationDataOf<"refund-request-raised"> {
+}): Extract<NotificationData, { kind: "refund-request-raised" }> {
   return {
     kind: "refund-request-raised",
     url: "/admin/refunds?status=open",
@@ -86,6 +89,23 @@ export function refundRequestRaised(snapshot: {
     courseTitle: snapshot.courseTitle,
     amount: formatPrice(snapshot.amountPaid),
     isTeamLicence: snapshot.isTeamLicence,
+  };
+}
+
+export function courseRated(snapshot: {
+  studentName: string;
+  courseId: number;
+  courseTitle: string;
+  previousStars: number | null;
+  stars: number;
+}): Extract<NotificationData, { kind: "course-rated" }> {
+  return {
+    kind: "course-rated",
+    url: `/instructor/analytics?tab=course&course=${snapshot.courseId}`,
+    studentName: snapshot.studentName,
+    courseTitle: snapshot.courseTitle,
+    previousStars: snapshot.previousStars,
+    stars: snapshot.stars,
   };
 }
 
@@ -108,7 +128,7 @@ export function questionAsked(snapshot: {
   lessonId: number;
   questionId: number;
   questionBody: string;
-}): NotificationDataOf<"question-asked"> {
+}): Extract<NotificationData, { kind: "question-asked" }> {
   return {
     kind: "question-asked",
     url: questionUrl(

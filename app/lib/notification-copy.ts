@@ -31,6 +31,25 @@ export function describeNotification(
         ],
         excerpt: null,
       };
+
+    case "course-rated":
+      return {
+        segments:
+          data.previousStars === null
+            ? [
+                bold(data.studentName),
+                plain(" rated "),
+                bold(data.courseTitle),
+                plain(` ${data.stars}★`),
+              ]
+            : [
+                bold(data.studentName),
+                plain(" changed their rating of "),
+                bold(data.courseTitle),
+                plain(` from ${data.previousStars}★ to ${data.stars}★`),
+              ],
+        excerpt: null,
+      };
     case "question-asked":
       return {
         segments: [
