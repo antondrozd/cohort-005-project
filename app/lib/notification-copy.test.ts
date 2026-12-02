@@ -95,3 +95,49 @@ describe("Question Asked copy", () => {
     });
   });
 });
+
+describe("Question Answered copy", () => {
+  const answered = {
+    kind: "question-answered",
+    url: "/courses/intro-to-loops/lessons/4#question-12",
+    replierName: "Grace Hopper",
+    replierRole: null,
+    lessonTitle: "While Loops",
+    excerpt: "Check your exit condition.",
+  } as const;
+
+  it("names the replier and lesson in bold, with the Reply as the excerpt", () => {
+    expect(describeNotification(answered)).toEqual({
+      segments: [
+        { text: "Grace Hopper", bold: true },
+        { text: " replied to your question on ", bold: false },
+        { text: "While Loops", bold: true },
+      ],
+      excerpt: "Check your exit condition.",
+    });
+  });
+
+  it("marks the course's Instructor", () => {
+    const message = describeNotification({
+      ...answered,
+      replierRole: "instructor",
+    });
+
+    expect(message.segments[0]).toEqual({
+      text: "Grace Hopper (Instructor)",
+      bold: true,
+    });
+  });
+
+  it("marks a Platform Admin", () => {
+    const message = describeNotification({
+      ...answered,
+      replierRole: "platform_admin",
+    });
+
+    expect(message.segments[0]).toEqual({
+      text: "Grace Hopper (Platform Admin)",
+      bold: true,
+    });
+  });
+});

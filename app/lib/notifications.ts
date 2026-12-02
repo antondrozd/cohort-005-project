@@ -39,7 +39,18 @@ export type NotificationData =
       lessonTitle: string;
       courseTitle: string;
       excerpt: string;
+    }
+  | {
+      kind: "question-answered";
+      url: string;
+      replierName: string;
+      replierRole: ReplierRole;
+      lessonTitle: string;
+      excerpt: string;
     };
+
+/** "instructor" only for the Question's own course Instructor. */
+export type ReplierRole = "instructor" | "platform_admin" | null;
 
 export type NotificationKind = NotificationData["kind"];
 
@@ -140,5 +151,28 @@ export function questionAsked(snapshot: {
     lessonTitle: snapshot.lessonTitle,
     courseTitle: snapshot.courseTitle,
     excerpt: snapshot.questionBody,
+  };
+}
+
+export function questionAnswered(snapshot: {
+  replierName: string;
+  replierRole: ReplierRole;
+  lessonTitle: string;
+  courseSlug: string;
+  lessonId: number;
+  questionId: number;
+  replyBody: string;
+}): Extract<NotificationData, { kind: "question-answered" }> {
+  return {
+    kind: "question-answered",
+    url: questionUrl(
+      snapshot.courseSlug,
+      snapshot.lessonId,
+      snapshot.questionId
+    ),
+    replierName: snapshot.replierName,
+    replierRole: snapshot.replierRole,
+    lessonTitle: snapshot.lessonTitle,
+    excerpt: snapshot.replyBody,
   };
 }

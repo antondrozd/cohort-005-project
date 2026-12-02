@@ -1,12 +1,21 @@
 import { eq } from "drizzle-orm";
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import * as schema from "~/db/schema";
-import { comments, courses, lessons, modules, users } from "~/db/schema";
+import {
+  UserRole,
+  comments,
+  courses,
+  lessons,
+  modules,
+  users,
+} from "~/db/schema";
 import { MAX_COMMENT_LENGTH, MIN_COMMENT_LENGTH } from "~/lib/comments";
 import {
   buildNotification,
+  questionAnswered,
   questionAsked,
   type Notification,
+  type ReplierRole,
 } from "~/lib/notifications";
 
 // ─── Questions ───
@@ -50,6 +59,16 @@ function getLessonWithCourse(db: Db, lessonId: number) {
     .get();
 }
 
+/** Only this course's Instructor counts as "instructor". */
+function replierRole(
+  replier: typeof users.$inferSelect | undefined,
+  courseInstructorId: number
+): ReplierRole {
+  if (replier?.role === UserRole.Admin) return "platform_admin";
+  if (replier?.id === courseInstructorId) return "instructor";
+  return null;
+}
+
 /**
  * Posts a Question (`parentId` null) or a Reply on a lesson. A Question tells
  * the course's Instructor, unless they asked it themselves.
@@ -68,12 +87,9 @@ export function postComment(
     throw new Error("Lesson not found");
   }
 
+  let parent: Comment | undefined;
   if (parentId !== null) {
-    const parent = db
-      .select()
-      .from(comments)
-      .where(eq(comments.id, parentId))
-      .get();
+    parent = db.select().from(comments).where(eq(comments.id, parentId)).get();
     if (!parent) {
       throw new Error("Parent comment not found");
     }
@@ -91,11 +107,33 @@ export function postComment(
     .returning()
     .get();
 
-  if (parentId !== null) {
-    return { comment, notifications: [] };
-  }
-
   const author = db.select().from(users).where(eq(users.id, authorId)).get();
+
+  if (parent) {
+    const questionAuthor = db
+      .select()
+      .from(users)
+      .where(eq(users.id, parent.userId))
+      .get();
+    if (!questionAuthor) return { comment, notifications: [] };
+
+    return {
+      comment,
+      notifications: buildNotification(
+        questionAnswered({
+          replierName: author?.name ?? "Someone",
+          replierRole: replierRole(author, lesson.instructorId),
+          lessonTitle: lesson.lessonTitle,
+          courseSlug: lesson.courseSlug,
+          lessonId,
+          questionId: parent.id,
+          replyBody: trimmed,
+        }),
+        [{ id: questionAuthor.id, name: questionAuthor.name }],
+        authorId
+      ),
+    };
+  }
 
   return {
     comment,

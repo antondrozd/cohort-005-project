@@ -61,5 +61,21 @@ export function describeNotification(
         ],
         excerpt: data.excerpt,
       };
+
+    case "question-answered":
+      return {
+        segments: [
+          bold(data.replierName + replierMark[data.replierRole ?? "none"]),
+          plain(" replied to your question on "),
+          bold(data.lessonTitle),
+        ],
+        excerpt: data.excerpt,
+      };
   }
 }
+
+const replierMark = {
+  instructor: " (Instructor)",
+  platform_admin: " (Platform Admin)",
+  none: "",
+};
