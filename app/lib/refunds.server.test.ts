@@ -442,6 +442,121 @@ describe("approving a Refund Request", () => {
   });
 });
 
+describe("the Notification for an approved Refund Request", () => {
+  function approve(id: number) {
+    const result = approveRefundRequest(db, id, platformAdmin.id, null, NOW);
+    if (!result.ok) throw new Error(result.error);
+    return result.notifications;
+  }
+
+  it("tells the buyer how much is on its way back, linking to Settings", () => {
+    const purchase = buyForSelf(base.user.id);
+    const id = raise(purchase.id, base.user.id);
+
+    expect(approve(id)).toEqual([
+      {
+        kind: "refund-request-approved",
+        recipients: [{ id: base.user.id, name: "Test User" }],
+        actorId: platformAdmin.id,
+        data: {
+          kind: "refund-request-approved",
+          url: "/settings",
+          courseTitle: "Test Course",
+          amount: "$79.00",
+          isTeamLicence: false,
+        },
+      },
+    ]);
+  });
+
+  it("tells a Team Admin about their Team Licence, linking to the team page", () => {
+    const priya = addLearner("Priya");
+    const { purchase } = buySeats(priya.id, 3);
+    const id = raise(purchase.id, priya.id);
+
+    const [notification] = approve(id);
+
+    expect(notification.recipients).toEqual([{ id: priya.id, name: "Priya" }]);
+    expect(notification.data).toEqual({
+      kind: "refund-request-approved",
+      url: "/team",
+      courseTitle: "Test Course",
+      amount: "$237.00",
+      isTeamLicence: true,
+    });
+  });
+
+  it("never names the deciding Platform Admin", () => {
+    const purchase = buyForSelf(base.user.id);
+    const id = raise(purchase.id, base.user.id);
+
+    expect(JSON.stringify(approve(id))).not.toContain("Pat Admin");
+  });
+
+  it("sends nothing when the approval is refused", () => {
+    const priya = addLearner("Priya");
+    const { purchase, seats } = buySeats(priya.id, 2);
+    const id = raise(purchase.id, priya.id);
+    claimSeat(seats[0].id, addLearner("Ben").id);
+
+    expect(
+      approveRefundRequest(db, id, platformAdmin.id, null, NOW)
+    ).not.toHaveProperty("notifications");
+  });
+});
+
+describe("the Notification for a declined Refund Request", () => {
+  function decline(id: number, note: string) {
+    const result = declineRefundRequest(db, id, platformAdmin.id, note, NOW);
+    if (!result.ok) throw new Error(result.error);
+    return result.notifications;
+  }
+
+  it("tells the buyer, with the decision note, linking to Settings", () => {
+    const purchase = buyForSelf(base.user.id);
+    const id = raise(purchase.id, base.user.id);
+
+    expect(decline(id, "  You finished the course.  ")).toEqual([
+      {
+        kind: "refund-request-declined",
+        recipients: [{ id: base.user.id, name: "Test User" }],
+        actorId: platformAdmin.id,
+        data: {
+          kind: "refund-request-declined",
+          url: "/settings",
+          courseTitle: "Test Course",
+          decisionNote: "You finished the course.",
+          isTeamLicence: false,
+        },
+      },
+    ]);
+  });
+
+  it("tells a Team Admin about their Team Licence, linking to the team page", () => {
+    const priya = addLearner("Priya");
+    const { purchase } = buySeats(priya.id, 2);
+    const id = raise(purchase.id, priya.id);
+
+    const [notification] = decline(id, "Seats are in use.");
+
+    expect(notification.recipients).toEqual([{ id: priya.id, name: "Priya" }]);
+    expect(notification.data).toEqual({
+      kind: "refund-request-declined",
+      url: "/team",
+      courseTitle: "Test Course",
+      decisionNote: "Seats are in use.",
+      isTeamLicence: true,
+    });
+  });
+
+  it("never names the deciding Platform Admin", () => {
+    const purchase = buyForSelf(base.user.id);
+    const id = raise(purchase.id, base.user.id);
+
+    expect(JSON.stringify(decline(id, "No."))).not.toContain("Pat Admin");
+  });
+});
+
 describe("declining a Refund Request", () => {
   it("needs a note", () => {
     const purchase = buyForSelf(base.user.id);

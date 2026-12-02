@@ -22,6 +22,7 @@ import {
 } from "~/lib/refunds.server";
 import { RULE_BREAK_LABELS } from "~/lib/refund-rules";
 import { sendEmail } from "~/lib/mailer.server";
+import { notify } from "~/lib/notify.server";
 
 const refundFilterSchema = z
   .nativeEnum(RefundStatus)
@@ -127,6 +128,9 @@ export async function action({ request }: Route.ActionArgs) {
     return data({ error: result.error }, { status: result.status });
   }
 
+  // notify() never throws, so it goes first: a Postmark failure (a 500) must
+  // not drop the Notification for a Refund Request that is already decided.
+  await notify(result.notifications);
   await sendEmail(result.email);
 
   return {

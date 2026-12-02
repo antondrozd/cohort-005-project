@@ -31,5 +31,27 @@ export function describeNotification(
         ],
         excerpt: null,
       };
+
+    case "refund-request-approved":
+      return {
+        segments: [
+          plain("Your refund request for "),
+          bold(data.courseTitle),
+          plain(" was approved: "),
+          bold(data.amount),
+          plain(" is on its way back to you."),
+        ],
+        excerpt: null,
+      };
+
+    case "refund-request-declined":
+      return {
+        segments: [
+          plain("Your refund request for "),
+          bold(data.courseTitle),
+          plain(" was declined."),
+        ],
+        excerpt: data.decisionNote,
+      };
   }
 }
