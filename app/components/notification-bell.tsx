@@ -45,12 +45,26 @@ export function NotificationBell({
   const revalidator = useRevalidator();
   const knockUserId = String(userId);
 
+  // The layout loader mints a new token on every navigation. Passing each one
+  // to KnockProvider would re-authenticate and refetch the feed on every page,
+  // racing in-flight writes such as a row's markAsRead. So the first token is
+  // kept until it is about to expire, and a loader token is only taken after
+  // a refresh failed and asked the layout for one.
+  const [userToken, setUserToken] = useState(knock.userToken);
+  const awaitingLoaderToken = useRef(false);
+  useEffect(() => {
+    if (!awaitingLoaderToken.current) return;
+    awaitingLoaderToken.current = false;
+    setUserToken(knock.userToken);
+  }, [knock.userToken]);
+
   // A token for a different user is never handed over: on a 401 or a
   // mismatch, revalidate the layout instead, which removes the bell or
-  // remounts the feed (keyed on the user id) as the right user.
+  // remounts it (keyed on the user id in the layout) as the right user.
   const onUserTokenExpiring = useCallback(async () => {
     const token = await refreshKnockToken(knockUserId);
     if (token) return token;
+    awaitingLoaderToken.current = true;
     void revalidator.revalidate();
   }, [knockUserId, revalidator]);
 
@@ -61,7 +75,7 @@ export function NotificationBell({
       key={knockUserId}
       apiKey={knock.publicKey}
       user={{ id: knockUserId }}
-      userToken={knock.userToken}
+      userToken={userToken}
       onUserTokenExpiring={onUserTokenExpiring}
     >
       <KnockFeedProvider

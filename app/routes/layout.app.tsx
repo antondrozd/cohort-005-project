@@ -241,7 +241,11 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         {knock && currentUser && (
           <header className="flex h-12 shrink-0 items-center justify-end border-b px-4">
-            <NotificationBell knock={knock} userId={currentUser.id} />
+            <NotificationBell
+              key={currentUser.id}
+              knock={knock}
+              userId={currentUser.id}
+            />
           </header>
         )}
         <main className="flex-1 overflow-y-auto">
