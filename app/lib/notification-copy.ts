@@ -31,5 +31,14 @@ export function describeNotification(
         ],
         excerpt: null,
       };
+    case "student-enrolled":
+      return {
+        segments: [
+          bold(data.studentName),
+          plain(" enrolled in "),
+          bold(data.courseTitle),
+        ],
+        excerpt: null,
+      };
   }
 }

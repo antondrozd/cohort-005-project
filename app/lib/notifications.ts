@@ -14,14 +14,21 @@ import { formatPrice } from "~/lib/utils";
  * doesn't change it. Discriminated on `kind`, which is also the Knock
  * workflow key. Every kind carries the `url` its feed row links to.
  */
-export type NotificationData = {
-  kind: "refund-request-raised";
-  url: string;
-  buyerName: string;
-  courseTitle: string;
-  amount: string;
-  isTeamLicence: boolean;
-};
+export type NotificationData =
+  | {
+      kind: "refund-request-raised";
+      url: string;
+      buyerName: string;
+      courseTitle: string;
+      amount: string;
+      isTeamLicence: boolean;
+    }
+  | {
+      kind: "student-enrolled";
+      url: string;
+      studentName: string;
+      courseTitle: string;
+    };
 
 export type NotificationKind = NotificationData["kind"];
 
@@ -68,5 +75,19 @@ export function refundRequestRaised(snapshot: {
     courseTitle: snapshot.courseTitle,
     amount: formatPrice(snapshot.amountPaid),
     isTeamLicence: snapshot.isTeamLicence,
+  };
+}
+
+/** The same whichever way the Enrollment came. The amount paid is left out. */
+export function studentEnrolled(snapshot: {
+  studentName: string;
+  courseId: number;
+  courseTitle: string;
+}): Extract<NotificationData, { kind: "student-enrolled" }> {
+  return {
+    kind: "student-enrolled",
+    url: `/instructor/${snapshot.courseId}/students`,
+    studentName: snapshot.studentName,
+    courseTitle: snapshot.courseTitle,
   };
 }
