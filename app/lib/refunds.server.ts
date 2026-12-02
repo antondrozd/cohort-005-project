@@ -20,6 +20,8 @@ import {
 import { formatPrice } from "~/lib/utils";
 import {
   buildNotification,
+  refundRequestApproved,
+  refundRequestDeclined,
   refundRequestRaised,
   type Notification,
 } from "~/lib/notifications";
@@ -602,7 +604,9 @@ export function listTeamLicences(db: Queryable, buyerId: number, now: Date) {
 
 // ─── Deciding a Refund Request ───
 
-export type DecisionResult = { ok: true; email: Email } | Failure;
+export type DecisionResult =
+  | { ok: true; email: Email; notifications: Notification[] }
+  | Failure;
 
 function findOpenRefundRequest(
   tx: Queryable,
@@ -714,6 +718,13 @@ export function approveRefundRequest(
     return {
       ok: true,
       email: buildDecisionEmail(tx, purchase, RefundStatus.Approved, note),
+      notifications: buildDecisionNotifications(
+        tx,
+        purchase,
+        RefundStatus.Approved,
+        note,
+        platformAdminId
+      ),
     };
   });
 }
@@ -762,8 +773,56 @@ export function declineRefundRequest(
         RefundStatus.Declined,
         trimmedNote
       ),
+      notifications: buildDecisionNotifications(
+        tx,
+        found.purchase,
+        RefundStatus.Declined,
+        trimmedNote,
+        platformAdminId
+      ),
     };
   });
+}
+
+/**
+ * The Notification the buyer gets once their Refund Request is decided. A
+ * Team Admin is the buyer of a Team Licence, so they get it the same way.
+ */
+function buildDecisionNotifications(
+  db: Queryable,
+  purchase: Purchase,
+  decision: RefundStatus.Approved | RefundStatus.Declined,
+  note: string | null,
+  platformAdminId: number
+): Notification[] {
+  const buyer = db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(eq(users.id, purchase.userId))
+    .get();
+  const course = db
+    .select({ title: courses.title })
+    .from(courses)
+    .where(eq(courses.id, purchase.courseId))
+    .get();
+
+  if (!buyer || !course) return [];
+
+  const isTeamLicence = kindOf(getSeats(db, purchase.id)) === "team_licence";
+  const data =
+    decision === RefundStatus.Approved
+      ? refundRequestApproved({
+          courseTitle: course.title,
+          amountPaid: purchase.amountPaid,
+          isTeamLicence,
+        })
+      : refundRequestDeclined({
+          courseTitle: course.title,
+          decisionNote: note,
+          isTeamLicence,
+        });
+
+  return buildNotification(data, [buyer], platformAdminId);
 }
 
 /** The email the buyer gets once their Refund Request is decided. */

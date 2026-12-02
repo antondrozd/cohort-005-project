@@ -31,5 +31,83 @@ export function describeNotification(
         ],
         excerpt: null,
       };
+
+    case "course-rated":
+      return {
+        segments:
+          data.previousStars === null
+            ? [
+                bold(data.studentName),
+                plain(" rated "),
+                bold(data.courseTitle),
+                plain(` ${data.stars}★`),
+              ]
+            : [
+                bold(data.studentName),
+                plain(" changed their rating of "),
+                bold(data.courseTitle),
+                plain(` from ${data.previousStars}★ to ${data.stars}★`),
+              ],
+        excerpt: null,
+      };
+    case "question-asked":
+      return {
+        segments: [
+          bold(data.askerName),
+          plain(" asked a question on "),
+          bold(data.lessonTitle),
+          plain(" in "),
+          bold(data.courseTitle),
+        ],
+        excerpt: data.excerpt,
+      };
+
+    case "question-answered":
+      return {
+        segments: [
+          bold(data.replierName + replierMark[data.replierRole ?? "none"]),
+          plain(" replied to your question on "),
+          bold(data.lessonTitle),
+        ],
+        excerpt: data.excerpt,
+      };
+
+    case "refund-request-approved":
+      return {
+        segments: [
+          plain("Your refund request for "),
+          bold(data.courseTitle),
+          plain(" was approved: "),
+          bold(data.amount),
+          plain(" is on its way back to you."),
+        ],
+        excerpt: null,
+      };
+
+    case "refund-request-declined":
+      return {
+        segments: [
+          plain("Your refund request for "),
+          bold(data.courseTitle),
+          plain(" was declined."),
+        ],
+        excerpt: data.decisionNote,
+      };
+
+    case "student-enrolled":
+      return {
+        segments: [
+          bold(data.studentName),
+          plain(" enrolled in "),
+          bold(data.courseTitle),
+        ],
+        excerpt: null,
+      };
   }
 }
+
+const replierMark = {
+  instructor: " (Instructor)",
+  platform_admin: " (Platform Admin)",
+  none: "",
+};
