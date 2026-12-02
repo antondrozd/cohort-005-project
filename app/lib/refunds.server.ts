@@ -15,8 +15,14 @@ import {
   videoWatchEvents,
   LessonProgressStatus,
   RefundStatus,
+  UserRole,
 } from "~/db/schema";
 import { formatPrice } from "~/lib/utils";
+import {
+  buildNotification,
+  refundRequestRaised,
+  type Notification,
+} from "~/lib/notifications";
 import {
   REFUND_COMPLETION_LIMIT,
   REFUND_WATCH_LIMIT_SECONDS,
@@ -351,8 +357,23 @@ export function getRefundOffer(
 export type Email = { to: string; subject: string; body: string };
 
 export type RaiseResult =
-  | { ok: true; refundRequestId: number; kind: PurchaseKind; email: Email }
+  | {
+      ok: true;
+      refundRequestId: number;
+      kind: PurchaseKind;
+      email: Email;
+      notifications: Notification[];
+    }
   | Failure;
+
+function listPlatformAdmins(db: Queryable) {
+  return db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(eq(users.role, UserRole.Admin))
+    .orderBy(asc(users.id))
+    .all();
+}
 
 export function raiseRefundRequest(
   db: Db,
@@ -387,10 +408,23 @@ export function raiseRefundRequest(
     .returning()
     .get();
 
+  const kind = kindOf(getSeats(db, purchase.id));
+
   return {
     ok: true,
     refundRequestId: refundRequest.id,
-    kind: kindOf(getSeats(db, purchase.id)),
+    kind,
+    // The buyer's reason stays on the admin page, out of the Notification.
+    notifications: buildNotification(
+      refundRequestRaised({
+        buyerName: buyer.name,
+        courseTitle: course.title,
+        amountPaid: purchase.amountPaid,
+        isTeamLicence: kind === "team_licence",
+      }),
+      listPlatformAdmins(db),
+      buyer.id
+    ),
     email: {
       to: buyer.email,
       subject: `Refund requested — ${course.title}`,

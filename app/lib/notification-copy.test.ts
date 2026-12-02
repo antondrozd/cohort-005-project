@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { describeNotification } from "./notification-copy";
+
+describe("Refund Request Raised copy", () => {
+  const raised = {
+    kind: "refund-request-raised",
+    url: "/admin/refunds?status=open",
+    buyerName: "Ada Lovelace",
+    courseTitle: "Intro to Loops",
+    amount: "$79.00",
+    isTeamLicence: false,
+  } as const;
+
+  it("names the buyer, amount and course in bold", () => {
+    expect(describeNotification(raised)).toEqual({
+      segments: [
+        { text: "Ada Lovelace", bold: true },
+        { text: " asked for a refund of ", bold: false },
+        { text: "$79.00", bold: true },
+        { text: " on ", bold: false },
+        { text: "Intro to Loops", bold: true },
+      ],
+      excerpt: null,
+    });
+  });
+
+  it("marks a Team Licence", () => {
+    const message = describeNotification({ ...raised, isTeamLicence: true });
+
+    expect(message.segments.at(-1)).toEqual({
+      text: " (Team Licence)",
+      bold: false,
+    });
+    expect(message.segments.map((s) => s.text).join("")).toBe(
+      "Ada Lovelace asked for a refund of $79.00 on Intro to Loops (Team Licence)"
+    );
+  });
+});

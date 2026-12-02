@@ -237,6 +237,79 @@ describe("raising a Refund Request", () => {
   });
 });
 
+describe("the Notification for a raised Refund Request", () => {
+  function raiseFor(purchaseId: number, buyerId: number) {
+    const result = raiseRefundRequest(
+      db,
+      purchaseId,
+      buyerId,
+      "It was not what I expected.",
+      NOW
+    );
+    if (!result.ok) throw new Error(result.error);
+    return result.notifications;
+  }
+
+  it("tells every Platform Admin who asked, for how much, on which course", () => {
+    const secondAdmin = db
+      .insert(schema.users)
+      .values({ name: "Sam Admin", email: "sam@example.com", role: UserRole.Admin })
+      .returning()
+      .get();
+    const purchase = buyForSelf(base.user.id);
+
+    expect(raiseFor(purchase.id, base.user.id)).toEqual([
+      {
+        kind: "refund-request-raised",
+        recipients: [
+          { id: platformAdmin.id, name: "Pat Admin" },
+          { id: secondAdmin.id, name: "Sam Admin" },
+        ],
+        actorId: base.user.id,
+        data: {
+          kind: "refund-request-raised",
+          url: "/admin/refunds?status=open",
+          buyerName: "Test User",
+          courseTitle: "Test Course",
+          amount: "$79.00",
+          isTeamLicence: false,
+        },
+      },
+    ]);
+  });
+
+  it("marks a Team Licence", () => {
+    const teamAdmin = addLearner("Priya");
+    const { purchase } = buySeats(teamAdmin.id, 3);
+
+    const [notification] = raiseFor(purchase.id, teamAdmin.id);
+
+    expect(notification.data).toMatchObject({
+      buyerName: "Priya",
+      amount: "$237.00",
+      isTeamLicence: true,
+    });
+  });
+
+  it("leaves the buyer's reason on the admin page", () => {
+    const purchase = buyForSelf(base.user.id);
+
+    const notifications = raiseFor(purchase.id, base.user.id);
+
+    expect(JSON.stringify(notifications)).not.toContain(
+      "It was not what I expected."
+    );
+  });
+
+  it("sends nothing when the request is refused", () => {
+    const purchase = buyForSelf(base.user.id, 15);
+
+    expect(
+      raiseRefundRequest(db, purchase.id, base.user.id, "Too late.", NOW)
+    ).not.toHaveProperty("notifications");
+  });
+});
+
 describe("the refund offer on the course page", () => {
   it("offers the newest Individual Purchase, not a newer Team Licence", () => {
     const individual = buyForSelf(base.user.id, 3);

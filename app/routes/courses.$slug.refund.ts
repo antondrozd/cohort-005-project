@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import { parseFormData, parseParams } from "~/lib/validation";
 import { raiseRefundRequest } from "~/lib/refunds.server";
 import { sendEmail } from "~/lib/mailer.server";
+import { notify } from "~/lib/notify.server";
 
 const refundParamsSchema = z.object({
   slug: z.string().min(1),
@@ -72,6 +73,9 @@ export async function action({ params, request }: Route.ActionArgs) {
     throw data(result.error, { status: result.status });
   }
 
+  // notify() never throws, so it goes first: a Postmark failure (a 500) must
+  // not drop Notifications for a Refund Request that has already been raised.
+  await notify(result.notifications);
   await sendEmail(result.email);
 
   return redirect(result.kind === "team_licence" ? "/team" : "/settings");
