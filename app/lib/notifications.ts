@@ -24,6 +24,23 @@ export type NotificationData =
       isTeamLicence: boolean;
     }
   | {
+      kind: "course-rated";
+      url: string;
+      studentName: string;
+      courseTitle: string;
+      /** null on a first rating. */
+      previousStars: number | null;
+      stars: number;
+    }
+  | {
+      kind: "question-asked";
+      url: string;
+      askerName: string;
+      lessonTitle: string;
+      courseTitle: string;
+      excerpt: string;
+    }
+  | {
       kind: "student-enrolled";
       url: string;
       studentName: string;
@@ -57,7 +74,10 @@ export function buildNotification(
   const others = recipients.filter((recipient) => recipient.id !== actorId);
   if (others.length === 0) return [];
 
-  return [{ kind: data.kind, recipients: others, actorId, data }];
+  // TypeScript can't see that `kind` and `data` are the same member here.
+  return [
+    { kind: data.kind, recipients: others, actorId, data } as Notification,
+  ];
 }
 
 // ─── Snapshots, one per Notification Kind ───
@@ -67,7 +87,7 @@ export function refundRequestRaised(snapshot: {
   courseTitle: string;
   amountPaid: number;
   isTeamLicence: boolean;
-}): NotificationData {
+}): Extract<NotificationData, { kind: "refund-request-raised" }> {
   return {
     kind: "refund-request-raised",
     url: "/admin/refunds?status=open",
@@ -77,6 +97,59 @@ export function refundRequestRaised(snapshot: {
     isTeamLicence: snapshot.isTeamLicence,
   };
 }
+
+export function courseRated(snapshot: {
+  studentName: string;
+  courseId: number;
+  courseTitle: string;
+  previousStars: number | null;
+  stars: number;
+}): Extract<NotificationData, { kind: "course-rated" }> {
+  return {
+    kind: "course-rated",
+    url: `/instructor/analytics?tab=course&course=${snapshot.courseId}`,
+    studentName: snapshot.studentName,
+    courseTitle: snapshot.courseTitle,
+    previousStars: snapshot.previousStars,
+    stars: snapshot.stars,
+  };
+}
+
+// ─── Questions ───
+
+/** Where a Question sits on its lesson page; the card carries this anchor. */
+export function questionUrl(
+  courseSlug: string,
+  lessonId: number,
+  questionId: number
+): string {
+  return `/courses/${courseSlug}/lessons/${lessonId}#question-${questionId}`;
+}
+
+export function questionAsked(snapshot: {
+  askerName: string;
+  lessonTitle: string;
+  courseTitle: string;
+  courseSlug: string;
+  lessonId: number;
+  questionId: number;
+  questionBody: string;
+}): Extract<NotificationData, { kind: "question-asked" }> {
+  return {
+    kind: "question-asked",
+    url: questionUrl(
+      snapshot.courseSlug,
+      snapshot.lessonId,
+      snapshot.questionId
+    ),
+    askerName: snapshot.askerName,
+    lessonTitle: snapshot.lessonTitle,
+    courseTitle: snapshot.courseTitle,
+    excerpt: snapshot.questionBody,
+  };
+}
+
+// ─── Enrollments ───
 
 /** The same whichever way the Enrollment came. The amount paid is left out. */
 export function studentEnrolled(snapshot: {

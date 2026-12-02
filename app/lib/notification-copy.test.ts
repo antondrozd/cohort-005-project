@@ -37,6 +37,65 @@ describe("Refund Request Raised copy", () => {
   });
 });
 
+describe("Course Rated copy", () => {
+  const rated = {
+    kind: "course-rated",
+    url: "/instructor/analytics?tab=course&course=7",
+    studentName: "Ada Lovelace",
+    courseTitle: "Intro to Loops",
+    previousStars: null,
+    stars: 4,
+  } as const;
+
+  it("names the Student, course and stars on a first rating", () => {
+    expect(describeNotification(rated)).toEqual({
+      segments: [
+        { text: "Ada Lovelace", bold: true },
+        { text: " rated ", bold: false },
+        { text: "Intro to Loops", bold: true },
+        { text: " 4★", bold: false },
+      ],
+      excerpt: null,
+    });
+  });
+
+  it("gives the old and new stars on a changed rating", () => {
+    expect(describeNotification({ ...rated, previousStars: 2 })).toEqual({
+      segments: [
+        { text: "Ada Lovelace", bold: true },
+        { text: " changed their rating of ", bold: false },
+        { text: "Intro to Loops", bold: true },
+        { text: " from 2★ to 4★", bold: false },
+      ],
+      excerpt: null,
+    });
+  });
+});
+
+describe("Question Asked copy", () => {
+  it("names the asker, lesson and course in bold, with the Question as the excerpt", () => {
+    expect(
+      describeNotification({
+        kind: "question-asked",
+        url: "/courses/intro-to-loops/lessons/4#question-12",
+        askerName: "Ada Lovelace",
+        lessonTitle: "While Loops",
+        courseTitle: "Intro to Loops",
+        excerpt: "Why does my loop never end?",
+      })
+    ).toEqual({
+      segments: [
+        { text: "Ada Lovelace", bold: true },
+        { text: " asked a question on ", bold: false },
+        { text: "While Loops", bold: true },
+        { text: " in ", bold: false },
+        { text: "Intro to Loops", bold: true },
+      ],
+      excerpt: "Why does my loop never end?",
+    });
+  });
+});
+
 describe("Student Enrolled copy", () => {
   it("names the Student and course in bold", () => {
     expect(
